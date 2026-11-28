@@ -161,7 +161,7 @@ final class SearchableListFactory
             });
 
             self::$searchableClasses[$this->appPath] = $this->getProjectClasses()->filter(function (string $class) {
-                return self::$isSearchable[$class] ??= $this->findSearchableTraitRecursively($class);
+                return self::$isSearchable[$class] ??= $this->isSearchableModel($class);
             })->all();
         }
 
@@ -204,6 +204,21 @@ final class SearchableListFactory
         }
 
         return Collection::make($stmts)->flatten(1)->toArray();
+    }
+
+    /**
+     * Check that the class uses the Searchable trait and that the commands can
+     * create an object of it. An abstract class, for example a base model, can
+     * use the trait, but `new` fails for it.
+     *
+     * @param  string  $class
+     * @return bool
+     */
+    private function isSearchableModel(string $class): bool
+    {
+        return $this->findSearchableTraitRecursively($class)
+            && class_exists($class)
+            && (new \ReflectionClass($class))->isInstantiable();
     }
 
     /**

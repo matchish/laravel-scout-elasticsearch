@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/)
 
 ### Fixed
 - PHP no longer reports the deprecation "Return type of ...::getIterator() should either be compatible with IteratorAggregate::getIterator(): Traversable" when it loads `HitsIteratorAggregate` or `EloquentHitsIteratorAggregate`. The interface method keeps its signature, so your own `HitsIteratorAggregate` classes need no change.
+- `scout:import` and `scout:flush` without a model no longer try to create an object of an abstract class that uses the `Searchable` trait, for example a base model. Before, they stopped with "Cannot instantiate abstract class". Models that extend such a class are still found.
 
 ### Changed
 - README documents eager loading on import with Scout's `makeAllSearchableUsing` method. Its custom import source example now puts each class in its own file. Before, the example put the scope class in the factory's file, so a queue worker could not load it, and a queued import failed with "The script tried to call a method on an incomplete object". [#203](https://github.com/matchish/laravel-scout-elasticsearch/issues/203)
