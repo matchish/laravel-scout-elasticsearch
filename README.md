@@ -442,8 +442,16 @@ Product::search()
 Full list of ElasticSearch terms is in `vendor/handcraftedinthealps/elasticsearch-dsl/src/Query/TermLevel`.
 
 ### Limiting returned fields
-Sometimes your indexed models have fields that should not appear in returned result.
-You can set returned fields in `source` option `->options(['source' => ['this', 'that', 'something', 'else']])` 
+The `source` option sets which fields Elasticsearch returns in `_source`, for example in `raw()` results.
+With `get()`, `paginate()` and `MixedSearch`, keep `__class_name` in the list: the package uses it to find
+the model class of each hit. Without it, these methods fail with `Class "" not found`.
+Use `['__class_name']` instead of `false`.
+
+```php
+Product::search('shoes')
+    ->options(['source' => ['title', '__class_name']])
+    ->get();
+```
 
 ### Pagination
 The engine supports [Elasticsearch pagination](https://www.elastic.co/guide/en/elasticsearch/reference/current/paginate-search-results.html)
