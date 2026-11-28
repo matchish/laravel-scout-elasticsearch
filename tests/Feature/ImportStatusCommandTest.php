@@ -39,6 +39,22 @@ final class ImportStatusCommandTest extends IntegrationTestCase
         $this->assertStringContainsString('no import found', $status);
     }
 
+    public function test_reports_the_searchables_of_the_configured_namespaces(): void
+    {
+        $this->app['config']->set('elasticsearch.searchable_namespaces', [
+            'Tests\\Fixtures\\Domain\\' => dirname(__DIR__).'/Fixtures/Domain',
+        ]);
+
+        $output = new BufferedOutput();
+        Artisan::call('scout:import:status', [], $output);
+        $status = $output->fetch();
+
+        $this->assertStringContainsString('products', $status);
+        $this->assertStringContainsString('no import found', $status);
+        // App\Book is outside the configured namespace.
+        $this->assertStringNotContainsString('books', $status);
+    }
+
     public function test_reports_progress_in_recorded_ranges(): void
     {
         [, $state] = $this->startImport();

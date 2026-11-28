@@ -15,6 +15,15 @@ return [
     'parallel' => [
         'chunks_per_range' => env('ELASTICSEARCH_PARALLEL_CHUNKS_PER_RANGE', 8),
     ],
+    // Namespaces and directories that `scout:import`, `scout:flush` and
+    // `scout:import:status` search for searchable models when no model is
+    // given. Each key is the namespace of its directory, as in the psr-4
+    // autoload section of composer.json, for example:
+    // ['Domain\\' => base_path('src/Domain'), 'App\\' => app_path()]
+    // The class names are built from the key and the file paths.
+    // The application namespace and directory are searched when it is empty.
+    // A non-empty list replaces them, so list the application namespace too.
+    'searchable_namespaces' => [],
     'indices' => [
         'mappings' => [
             'default' => [
