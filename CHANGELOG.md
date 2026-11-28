@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/)
 
+## [Unreleased]
+### Fixed
+- `scout:import` no longer stops with "Non-static method ... cannot be called statically" when a model declares Scout's `makeAllSearchableUsing` method as `public`. It also no longer stops with "Call to a member function when() on null" when the method changes the query and returns nothing. A `protected` method that returns the query works as before.
+
 ## [7.15.0] - 2026-11-28
 ### Added
 - The `elasticsearch.searchable_namespaces` config sets the namespaces and directories that `scout:import` and `scout:flush` search for searchable models when no model is given. Before, they searched only the application namespace, so models in another namespace were not found. Without the config, the behavior does not change. A config that does not map each namespace to a directory throws an `InvalidArgumentException`. [#243](https://github.com/matchish/laravel-scout-elasticsearch/issues/243) [#349](https://github.com/matchish/laravel-scout-elasticsearch/pull/349)

@@ -4,8 +4,10 @@ namespace Matchish\ScoutElasticSearch\Searchable;
 
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Matchish\ScoutElasticSearch\Database\Scopes\PageScope;
+use ReflectionMethod;
 
 final class DefaultImportSource implements ImportSource
 {
@@ -75,7 +77,13 @@ final class DefaultImportSource implements ImportSource
 
     private function newQuery(): Builder
     {
-        $query = $this->className::makeAllSearchableUsing($this->model()->newQuery());
+        /** @var Model $model */
+        $model = $this->model();
+        $query = $model->newQuery();
+        // Scout declares makeAllSearchableUsing() as protected, but a model may
+        // declare it public, so call it through reflection. A method that only
+        // changes the query may return nothing.
+        $query = (new ReflectionMethod($model, 'makeAllSearchableUsing'))->invoke($model, $query) ?? $query;
         $softDelete = $this->className::usesSoftDelete() && config('scout.soft_delete', false);
         $query
             ->when($softDelete, function ($query) {
