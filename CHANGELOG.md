@@ -4,17 +4,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/)
 
-## [Unreleased]
+## [7.15.0] - 2026-11-28
 ### Added
-- The `elasticsearch.searchable_namespaces` config sets the namespaces and directories that `scout:import` and `scout:flush` search for searchable models when no model is given. Before, they searched only the application namespace, so models in another namespace were not found. Without the config, the behavior does not change. A config that does not map each namespace to a directory throws an `InvalidArgumentException`. [#243](https://github.com/matchish/laravel-scout-elasticsearch/issues/243)
+- The `elasticsearch.searchable_namespaces` config sets the namespaces and directories that `scout:import` and `scout:flush` search for searchable models when no model is given. Before, they searched only the application namespace, so models in another namespace were not found. Without the config, the behavior does not change. A config that does not map each namespace to a directory throws an `InvalidArgumentException`. [#243](https://github.com/matchish/laravel-scout-elasticsearch/issues/243) [#349](https://github.com/matchish/laravel-scout-elasticsearch/pull/349)
 
 ### Fixed
-- `scout:import` and `scout:flush` without a model no longer stop with "Call to a member function toCodeString() on null" when a searched file contains an anonymous class (`new class`), for example a migration. The search for searchable models now skips anonymous classes. [#244](https://github.com/matchish/laravel-scout-elasticsearch/issues/244)
-- PHP no longer reports the deprecation "Return type of ...::getIterator() should either be compatible with IteratorAggregate::getIterator(): Traversable" when it loads `HitsIteratorAggregate` or `EloquentHitsIteratorAggregate`. The interface method keeps its signature, so your own `HitsIteratorAggregate` classes need no change.
-- `scout:import` and `scout:flush` without a model no longer try to create an object of an abstract class that uses the `Searchable` trait, for example a base model. Before, they stopped with "Cannot instantiate abstract class". Models that extend such a class are still found.
+- `scout:import` and `scout:flush` without a model no longer stop with "Call to a member function toCodeString() on null" when a searched file contains an anonymous class (`new class`), for example a migration. The search for searchable models now skips anonymous classes. [#244](https://github.com/matchish/laravel-scout-elasticsearch/issues/244) [#363](https://github.com/matchish/laravel-scout-elasticsearch/pull/363)
+- PHP no longer reports the deprecation "Return type of ...::getIterator() should either be compatible with IteratorAggregate::getIterator(): Traversable" when it loads `HitsIteratorAggregate` or `EloquentHitsIteratorAggregate`. The interface method keeps its signature, so your own `HitsIteratorAggregate` classes need no change. [#351](https://github.com/matchish/laravel-scout-elasticsearch/pull/351)
+- `scout:import` and `scout:flush` without a model no longer try to create an object of an abstract class that uses the `Searchable` trait, for example a base model. Before, they stopped with "Cannot instantiate abstract class". Models that extend such a class are still found. [#364](https://github.com/matchish/laravel-scout-elasticsearch/pull/364)
 
 ### Changed
-- README documents eager loading on import with Scout's `makeAllSearchableUsing` method. Its custom import source example now puts each class in its own file. Before, the example put the scope class in the factory's file, so a queue worker could not load it, and a queued import failed with "The script tried to call a method on an incomplete object". [#203](https://github.com/matchish/laravel-scout-elasticsearch/issues/203)
+- README documents eager loading on import with Scout's `makeAllSearchableUsing` method. Its custom import source example now puts each class in its own file. Before, the example put the scope class in the factory's file, so a queue worker could not load it, and a queued import failed with "The script tried to call a method on an incomplete object". [#203](https://github.com/matchish/laravel-scout-elasticsearch/issues/203) [#360](https://github.com/matchish/laravel-scout-elasticsearch/pull/360)
 
 ## [7.14.3] - 2026-11-10
 ### Added
