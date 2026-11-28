@@ -6,7 +6,11 @@ namespace Tests\Unit\Searchable;
 
 use App\Book;
 use App\Product;
+use Composer\Autoload\ClassLoader;
+use InvalidArgumentException;
 use Matchish\ScoutElasticSearch\Searchable\SearchableListFactory;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\TestCase;
 
 class SearchableListFactoryConfigTest extends TestCase
@@ -77,6 +81,60 @@ class SearchableListFactoryConfigTest extends TestCase
 
         $this->assertCount(5, $searchable);
         $this->assertSame($searchable->unique()->values()->all(), $searchable->all());
+    }
+
+    public function test_reject_a_list_of_directories(): void
+    {
+        config(['elasticsearch.searchable_namespaces' => [$this->domainPath]]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('searchable_namespaces');
+
+        SearchableListFactory::fromConfig();
+    }
+
+    public function test_ignore_a_leading_backslash_in_a_namespace(): void
+    {
+        config(['elasticsearch.searchable_namespaces' => [
+            '\\ConfigFixture\\Domain\\' => $this->domainPath,
+        ]]);
+
+        $this->assertSame(['ConfigFixture\\Domain\\Article'], SearchableListFactory::fromConfig()->all());
+    }
+
+    /**
+     * Two entries scan the same files here. Composer includes a class file
+     * again when its class could not be loaded before, and PHP stops when a
+     * file that declares a function is included twice. So the test runs in
+     * its own process.
+     */
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_load_a_class_once_when_two_entries_scan_its_folder(): void
+    {
+        $root = sys_get_temp_dir().'/scout-overlap-'.uniqid();
+        mkdir($root.'/Models', 0777, true);
+        // The parent class is missing, so Broken cannot be loaded. PHP still declares the function.
+        file_put_contents($root.'/Models/Broken.php', "<?php\nnamespace ConfigFixture\\Overlap\\Models;\nfunction helper() {}\nclass Broken extends \\ConfigFixture\\Missing {}\n");
+        file_put_contents($root.'/Models/Post.php', "<?php\nnamespace ConfigFixture\\Overlap\\Models;\nclass Post { use \\Laravel\\Scout\\Searchable; }\n");
+
+        $loader = new ClassLoader();
+        $loader->addPsr4('ConfigFixture\\Overlap\\', $root);
+        $loader->register();
+
+        config(['elasticsearch.searchable_namespaces' => [
+            'ConfigFixture\\Overlap\\' => $root,
+            'ConfigFixture\\Overlap\\Models\\' => $root.'/Models',
+        ]]);
+
+        try {
+            $this->assertSame(['ConfigFixture\\Overlap\\Models\\Post'], SearchableListFactory::fromConfig()->all());
+        } finally {
+            $loader->unregister();
+            array_map('unlink', glob($root.'/Models/*.php') ?: []);
+            rmdir($root.'/Models');
+            rmdir($root);
+        }
     }
 
     private function autoloader(string $class): void
