@@ -171,8 +171,6 @@ class Post extends Model
 }
 ```
 
-Keep the method `protected`, as it is in the Scout `Searchable` trait. With a `public` method, the import stops with "Non-static method ... cannot be called statically".
-
 You can also customize your indexed data when you save models by leveraging the [`toSearchableArray`](https://laravel.com/docs/9.x/scout#configuring-searchable-data) method
 provided by Laravel Scout through the `Searchable` trait
 
