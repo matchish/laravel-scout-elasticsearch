@@ -135,7 +135,7 @@ When the list is empty, the application namespace and directory are used. A non-
 
 Composer must already autoload the classes of each listed namespace. Classes that it cannot load are skipped with no error.
 
-Each namespace has one directory. When a namespace is listed twice, only the last directory is searched.
+Each entry maps a namespace to one directory. If the same key is written twice, PHP keeps only the last entry, so only its directory is searched.
 
 ### Eager load
 To speed up import you can eager load relations on import using global scopes.
