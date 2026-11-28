@@ -6,6 +6,7 @@ namespace Tests\Unit\Searchable;
 
 use App\Book;
 use App\Product;
+use Closure;
 use Composer\Autoload\ClassLoader;
 use InvalidArgumentException;
 use Matchish\ScoutElasticSearch\Searchable\SearchableListFactory;
@@ -15,7 +16,9 @@ use Tests\TestCase;
 
 class SearchableListFactoryConfigTest extends TestCase
 {
-    private string $domainPath;
+    private string $domainPath = '';
+
+    private ?Closure $autoloader = null;
 
     public function setUp(): void
     {
@@ -27,14 +30,22 @@ class SearchableListFactoryConfigTest extends TestCase
         file_put_contents($this->domainPath.'/Article.php', "<?php\nnamespace ConfigFixture\\Domain;\nclass Article { use \\Laravel\\Scout\\Searchable; }\n");
         file_put_contents($this->domainPath.'/Author.php', "<?php\nnamespace ConfigFixture\\Domain;\nclass Author {}\n");
 
-        spl_autoload_register($this->autoloader(...));
+        // spl_autoload_unregister() needs this same Closure object.
+        $this->autoloader = $this->autoload(...);
+        spl_autoload_register($this->autoloader);
     }
 
     public function tearDown(): void
     {
-        spl_autoload_unregister($this->autoloader(...));
-        array_map('unlink', glob($this->domainPath.'/*.php') ?: []);
-        rmdir($this->domainPath);
+        // parent::setUp() can throw, for example when the database is not reachable.
+        if ($this->autoloader !== null) {
+            spl_autoload_unregister($this->autoloader);
+        }
+
+        if (is_dir($this->domainPath)) {
+            array_map('unlink', glob($this->domainPath.'/*.php') ?: []);
+            rmdir($this->domainPath);
+        }
 
         parent::tearDown();
     }
@@ -72,9 +83,10 @@ class SearchableListFactoryConfigTest extends TestCase
 
     public function test_list_a_searchable_once_when_namespaces_overlap(): void
     {
+        // 'App' and 'App\\' are the same namespace, so both entries find the same searchables.
         config(['elasticsearch.searchable_namespaces' => [
+            'App' => app()->path(),
             'App\\' => app()->path(),
-            'App\\Product' => app()->path(),
         ]]);
 
         $searchable = SearchableListFactory::fromConfig();
@@ -86,6 +98,18 @@ class SearchableListFactoryConfigTest extends TestCase
     public function test_reject_a_list_of_directories(): void
     {
         config(['elasticsearch.searchable_namespaces' => [$this->domainPath]]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('searchable_namespaces');
+
+        SearchableListFactory::fromConfig();
+    }
+
+    public function test_reject_several_directories_for_a_namespace(): void
+    {
+        config(['elasticsearch.searchable_namespaces' => [
+            'ConfigFixture\\Domain\\' => [$this->domainPath, app()->path()],
+        ]]);
 
         $this->expectException(InvalidArgumentException::class);
         $this->expectExceptionMessage('searchable_namespaces');
@@ -137,7 +161,7 @@ class SearchableListFactoryConfigTest extends TestCase
         }
     }
 
-    private function autoloader(string $class): void
+    private function autoload(string $class): void
     {
         $prefix = 'ConfigFixture\\Domain\\';
         $file = $this->domainPath.'/'.substr($class, strlen($prefix)).'.php';

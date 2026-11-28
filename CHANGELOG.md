@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/)
 
 ## [Unreleased]
 ### Added
-- The `elasticsearch.searchable_namespaces` config sets the namespaces and directories that `scout:import` and `scout:flush` search for searchable models when no model is given. Before, they searched only the application namespace, so models in another namespace were not found. Without the config, the behavior does not change. [#243](https://github.com/matchish/laravel-scout-elasticsearch/issues/243)
+- The `elasticsearch.searchable_namespaces` config sets the namespaces and directories that `scout:import` and `scout:flush` search for searchable models when no model is given. Before, they searched only the application namespace, so models in another namespace were not found. Without the config, the behavior does not change. A config that does not map each namespace to a directory throws an `InvalidArgumentException`. [#243](https://github.com/matchish/laravel-scout-elasticsearch/issues/243)
 
 ### Fixed
 - PHP no longer reports the deprecation "Return type of ...::getIterator() should either be compatible with IteratorAggregate::getIterator(): Traversable" when it loads `HitsIteratorAggregate` or `EloquentHitsIteratorAggregate`. The interface method keeps its signature, so your own `HitsIteratorAggregate` classes need no change.

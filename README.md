@@ -131,7 +131,11 @@ Without a model argument, `scout:import` and `scout:flush` search the applicatio
 ],
 ```
 
-When the list is empty, the application namespace and directory are used.
+When the list is empty, the application namespace and directory are used. A non-empty list replaces them, so keep `'App\\' => app_path()` in it if the application namespace has searchable models too.
+
+Composer must already autoload the classes of each listed namespace. Classes that it cannot load are skipped with no error.
+
+Each namespace has one directory. When a namespace is listed twice, only the last directory is searched.
 
 ### Eager load
 To speed up import you can eager load relations on import using global scopes.

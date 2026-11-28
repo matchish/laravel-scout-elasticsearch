@@ -6,6 +6,7 @@ namespace Matchish\ScoutElasticSearch\Searchable;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Laravel\Scout\Searchable;
 use PhpParser\Error;
 use PhpParser\Node;
@@ -24,6 +25,16 @@ final class SearchableListFactory
      * @var array<string, string[]>
      */
     private static array $searchableClasses = [];
+    /**
+     * Whether a class is searchable, by class.
+     *
+     * A class is loaded at most once, also when several searched directories
+     * contain its file. Composer includes the file again when the class could
+     * not be loaded before, and PHP stops when that file declares a function.
+     *
+     * @var array<string, bool>
+     */
+    private static array $isSearchable = [];
     /**
      * @var string
      */
@@ -61,18 +72,52 @@ final class SearchableListFactory
      * the application directory are searched.
      *
      * @return Collection<int, string>
+     *
+     * @throws InvalidArgumentException When the config does not map each namespace to a directory.
      */
     public static function fromConfig(): Collection
     {
-        /** @var array<string, string> $namespaces */
         $namespaces = config('elasticsearch.searchable_namespaces') ?: [
             app()->getNamespace() => app()->path(),
         ];
 
-        return Collection::make($namespaces)
-            ->flatMap(fn (string $path, string $namespace) => (new self(rtrim($namespace, '\\').'\\', $path))->make())
+        if (! is_array($namespaces)) {
+            throw self::invalidConfig(get_debug_type($namespaces));
+        }
+
+        // Check every entry before the first directory is searched.
+        $factories = [];
+        foreach ($namespaces as $namespace => $path) {
+            // Class names never start with a backslash, so `\Domain\` is `Domain\`.
+            $prefix = is_string($namespace) ? trim($namespace, '\\') : '';
+
+            if ($prefix === '' || ! is_string($path) || $path === '') {
+                throw self::invalidConfig(sprintf(
+                    '%s => %s',
+                    var_export($namespace, true),
+                    is_string($path) ? var_export($path, true) : get_debug_type($path)
+                ));
+            }
+
+            $factories[] = new self($prefix.'\\', $path);
+        }
+
+        return Collection::make($factories)
+            ->flatMap(fn (self $factory) => $factory->make())
             ->unique()
             ->values();
+    }
+
+    /**
+     * @param  string  $found  The invalid config or config entry.
+     * @return InvalidArgumentException
+     */
+    private static function invalidConfig(string $found): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf(
+            "The elasticsearch.searchable_namespaces config must map each namespace to one directory, for example ['Domain\\\\' => base_path('src/Domain')]. Found: %s.",
+            $found
+        ));
     }
 
     /**
@@ -115,8 +160,8 @@ final class SearchableListFactory
                 $this->showFatalErrorHint();
             });
 
-            self::$searchableClasses[$this->appPath] = $this->getProjectClasses()->filter(function ($class) {
-                return $this->findSearchableTraitRecursively($class);
+            self::$searchableClasses[$this->appPath] = $this->getProjectClasses()->filter(function (string $class) {
+                return self::$isSearchable[$class] ??= $this->findSearchableTraitRecursively($class);
             })->all();
         }
 
