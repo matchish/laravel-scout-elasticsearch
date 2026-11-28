@@ -124,6 +124,25 @@ For index `products` it will be
 And for default settings  
 `elasticsearch.indices.settings.default`
 
+### Searchable models outside the application namespace
+Without a model argument, `scout:import`, `scout:flush` and `scout:import:status` search the application namespace (`App\`) for searchable models. If your models live elsewhere, list the namespaces and the directories with their classes in the `searchable_namespaces` config:
+
+```php
+// config/elasticsearch.php
+'searchable_namespaces' => [
+    'Domain\\' => base_path('src/Domain'),
+    'App\\' => app_path(),
+],
+```
+
+Each key must be the namespace of its directory, the same pair as in the `autoload.psr-4` section of `composer.json`. The class names are built from the key and the file paths: with the config above, `src/Domain/Billing/Invoice.php` must declare `Domain\Billing\Invoice`. A key that is not the namespace of its directory finds no models. For example, `'App\\Models\\' => app_path()` looks for `App\Models\Models\Post` in `app/Models/Post.php`. Write `'App\\Models\\' => app_path('Models')` instead.
+
+When the list is empty, the application namespace and directory are used. A non-empty list replaces them, so keep `'App\\' => app_path()` in it if the application namespace has searchable models too.
+
+Composer must already autoload the classes of each listed namespace. Classes that it cannot load are skipped with no error.
+
+Each entry maps a namespace to one directory. If the same key is written twice, PHP keeps only the last entry, so only its directory is searched.
+
 ### Eager load
 To speed up import you can eager load relations on import. Add the [`makeAllSearchableUsing`](https://laravel.com/docs/scout#modifying-the-import-query) method of Laravel Scout to your model. `scout:import` uses this method for its import query.
 
