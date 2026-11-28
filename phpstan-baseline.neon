@@ -1033,30 +1033,6 @@ parameters:
 			path: src/Searchable/SearchableListFactory.php
 
 		-
-			message: '#^Method Matchish\\ScoutElasticSearch\\Searchable\\SearchableListFactory\:\:getProjectClasses\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
-			identifier: missingType.generics
-			count: 1
-			path: src/Searchable/SearchableListFactory.php
-
-		-
-			message: '#^Method Matchish\\ScoutElasticSearch\\Searchable\\SearchableListFactory\:\:getSearchableClasses\(\) should return array\<string\> but returns array\.$#'
-			identifier: return.type
-			count: 1
-			path: src/Searchable/SearchableListFactory.php
-
-		-
-			message: '#^Method Matchish\\ScoutElasticSearch\\Searchable\\SearchableListFactory\:\:make\(\) return type with generic class Illuminate\\Support\\Collection does not specify its types\: TKey, TValue$#'
-			identifier: missingType.generics
-			count: 1
-			path: src/Searchable/SearchableListFactory.php
-
-		-
-			message: '#^Parameter \#1 \$class of method Matchish\\ScoutElasticSearch\\Searchable\\SearchableListFactory\:\:findSearchableTraitRecursively\(\) expects string, mixed given\.$#'
-			identifier: argument.type
-			count: 1
-			path: src/Searchable/SearchableListFactory.php
-
-		-
 			message: '#^Parameter \#1 \$nodes of method PhpParser\\NodeFinder\:\:find\(\) expects array\<PhpParser\\Node\>\|PhpParser\\Node, array given\.$#'
 			identifier: argument.type
 			count: 1
