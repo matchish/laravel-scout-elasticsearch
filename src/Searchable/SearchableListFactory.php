@@ -175,7 +175,8 @@ final class SearchableListFactory
     {
         /** @var list<Class_> $nodes */
         $nodes = (new NodeFinder())->find($this->getStmts(), function (Node $node) {
-            return $node instanceof Class_;
+            // An anonymous class, such as the class that a migration returns, has no name.
+            return $node instanceof Class_ && ! $node->isAnonymous();
         });
 
         return Collection::make($nodes)->map(function ($node) {
