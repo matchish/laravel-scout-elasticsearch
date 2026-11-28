@@ -151,7 +151,7 @@ final class SearchableListFactory
             /** @var array<class-string> */
             $classes = $this->getProjectClasses()->filter(function (string $class) {
                 /** @var class-string $class */
-                return $this->findSearchableTraitRecursively($class);
+                return $this->isSearchableModel($class);
             })->toArray();
             self::$searchableClasses[$this->namespace][$this->appPath] = $classes;
         }
@@ -200,6 +200,21 @@ final class SearchableListFactory
         $relativePath = Str::replaceLast('.php', '', $file->getRelativePathname());
 
         return rtrim($this->namespace, '\\').'\\'.str_replace(['/', DIRECTORY_SEPARATOR], '\\', $relativePath);
+    }
+
+    /**
+     * Check that the class uses the Searchable trait and that the commands can
+     * create an object of it. An abstract class, for example a base model, can
+     * use the trait, but `new` fails for it.
+     *
+     * @param  class-string  $class
+     * @return bool
+     */
+    private function isSearchableModel(string $class): bool
+    {
+        // The trait check loads the class and catches load errors, so it runs first.
+        return $this->findSearchableTraitRecursively($class)
+            && (new \ReflectionClass($class))->isInstantiable();
     }
 
     /**
