@@ -89,6 +89,27 @@ class SearchFactoryTest extends TestCase
         $this->assertTrue($search->toArray()['track_total_hits']);
     }
 
+    #[DataProvider('trackTotalHitsValues')]
+    public function test_track_total_hits_can_be_set_to_false_or_a_number_from_options(bool|int $expected): void
+    {
+        $builder = new Builder(new Product(), '*');
+        $builder->options([
+            'track_total_hits' => $expected,
+        ]);
+
+        $search = SearchFactory::create($builder);
+
+        $this->assertSame($expected, $search->toArray()['track_total_hits']);
+    }
+
+    public static function trackTotalHitsValues(): array
+    {
+        return [
+            'false' => [false],
+            'number' => [20000],
+        ];
+    }
+
     public function test_min_score_can_be_set_from_options(): void
     {
         $builder = new Builder(new Product(), '*');
@@ -112,6 +133,45 @@ class SearchFactoryTest extends TestCase
         $search = SearchFactory::create($builder);
 
         $this->assertEquals($expected, $search->toArray()['search_after']);
+    }
+
+    public function test_null_search_options_are_not_set(): void
+    {
+        $builder = new Builder(new Product(), '*');
+        $builder->options([
+            'track_total_hits' => null,
+            'min_score' => null,
+            'search_after' => null,
+        ]);
+
+        $search = SearchFactory::create($builder)->toArray();
+
+        $this->assertArrayNotHasKey('track_total_hits', $search);
+        $this->assertArrayNotHasKey('min_score', $search);
+        $this->assertArrayNotHasKey('search_after', $search);
+    }
+
+    #[DataProvider('invalidSearchOptions')]
+    public function test_search_option_of_invalid_type_throws_exception(string $option, mixed $value, string $message): void
+    {
+        $builder = new Builder(new Product(), '*');
+        $builder->options([
+            $option => $value,
+        ]);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage($message);
+
+        SearchFactory::create($builder);
+    }
+
+    public static function invalidSearchOptions(): array
+    {
+        return [
+            'track_total_hits' => ['track_total_hits', 'true', 'The [track_total_hits] option must be a boolean or an integer, string given.'],
+            'min_score' => ['min_score', '0.5', 'The [min_score] option must be a number, string given.'],
+            'search_after' => ['search_after', 42, 'The [search_after] option must be an array, int given.'],
+        ];
     }
 
     public function test_unsupported_options_are_ignored(): void

@@ -47,14 +47,27 @@ final class SearchFactory
         if (array_key_exists('source', $options)) {
             $search->setSource($options['source']);
         }
-        if (array_key_exists('track_total_hits', $options)) {
-            $search->setTrackTotalHits($options['track_total_hits']);
+        // A null value leaves these options unset, for example search_after on the first page
+        if (isset($options['track_total_hits'])) {
+            $trackTotalHits = $options['track_total_hits'];
+            if (! is_bool($trackTotalHits) && ! is_int($trackTotalHits)) {
+                throw self::invalidOption('track_total_hits', 'a boolean or an integer', $trackTotalHits);
+            }
+            $search->setTrackTotalHits($trackTotalHits);
         }
-        if (array_key_exists('min_score', $options)) {
-            $search->setMinScore($options['min_score']);
+        if (isset($options['min_score'])) {
+            $minScore = $options['min_score'];
+            if (! is_int($minScore) && ! is_float($minScore)) {
+                throw self::invalidOption('min_score', 'a number', $minScore);
+            }
+            $search->setMinScore($minScore);
         }
-        if (array_key_exists('search_after', $options)) {
-            $search->setSearchAfter($options['search_after']);
+        if (isset($options['search_after'])) {
+            $searchAfter = $options['search_after'];
+            if (! is_array($searchAfter)) {
+                throw self::invalidOption('search_after', 'an array', $searchAfter);
+            }
+            $search->setSearchAfter($searchAfter);
         }
         if (! empty($builder->orders)) {
             foreach ($builder->orders as $order) {
@@ -199,5 +212,15 @@ final class SearchFactory
             'min_score',
             'search_after',
         ]);
+    }
+
+    private static function invalidOption(string $name, string $expected, mixed $value): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf(
+            'The [%s] option must be %s, %s given.',
+            $name,
+            $expected,
+            get_debug_type($value)
+        ));
     }
 }

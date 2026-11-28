@@ -352,6 +352,8 @@ Product::search('shoes')
     ->get();
 ```
 
+`track_total_hits` takes a boolean or an integer, `min_score` a number and `search_after` an array. Another type throws an `InvalidArgumentException`, and `null` leaves the option unset, for example `search_after` on the first page.
+
 Other options are ignored. For anything else use the callback from the [Search](#search) section.
 
 ### Pagination
