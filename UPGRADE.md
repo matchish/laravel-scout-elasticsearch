@@ -10,7 +10,7 @@ composer require matchish/laravel-scout-elasticsearch:^8.0
 
 Nothing was dropped from the requirements. Version 8.0 *adds* support for PHP 8.2 and Laravel Scout 11, so every project that runs 7.x can run 8.0.
 
-You only need to change code in the two cases below. Both are advanced features, and each fix is one line.
+You only need to change code in the three cases below. All three are advanced features, and each fix is one line.
 
 ### 1. You wrote your own `HitsIteratorAggregate`
 
@@ -46,6 +46,21 @@ The interface changed:
 The simplest fix is to extend `DefaultImportSource` and override only what you need. If you keep your own implementation, copy the method signatures from [`src/Searchable/ImportSource.php`](src/Searchable/ImportSource.php).
 
 To use the new parallel import with a custom source, also implement [`Partitionable`](src/Searchable/Partitionable.php), which exposes the query so it can be split into ranges.
+
+### 3. You set `elasticsearch.searchable_namespaces`
+
+Only relevant if you use this config, added in 7.15.0, so that `scout:import` and `scout:flush` find models outside the application namespace.
+
+In 8.0 each key must be the namespace of its directory, the same pair as in the `autoload.psr-4` section of `composer.json`, because the class names are built from the key and the file paths. In 7.x the key only filters the class names that are read from the files, so there a key that is not the namespace of its directory still works. In 8.0 such a key finds no models, and `scout:import` imports nothing, without an error.
+
+```php
+// config/elasticsearch.php
+// Before: works in 7.x, but finds no models in 8.0
+'searchable_namespaces' => ['App\\Models\\' => app_path()],
+
+// After: works in both versions
+'searchable_namespaces' => ['App\\Models\\' => app_path('Models')],
+```
 
 ### If you tested the 8.0 alpha releases
 
