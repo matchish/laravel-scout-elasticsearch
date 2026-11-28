@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](http://semver.org/)
 ### Fixed
 - PHP no longer reports the deprecation "Return type of ...::getIterator() should either be compatible with IteratorAggregate::getIterator(): Traversable" when it loads `HitsIteratorAggregate` or `EloquentHitsIteratorAggregate`. The interface method keeps its signature, so your own `HitsIteratorAggregate` classes need no change.
 
+### Changed
+- README documents eager loading on import with Scout's `makeAllSearchableUsing` method. Its custom import source example now puts each class in its own file. Before, the example put the scope class in the factory's file, so a queue worker could not load it, and a queued import failed with "The script tried to call a method on an incomplete object". [#203](https://github.com/matchish/laravel-scout-elasticsearch/issues/203)
+
 ## [7.14.3] - 2026-11-10
 ### Added
 - `scout:import` and `scout:flush` without a model argument now show a hint when a fatal error stops PHP during the model search. The hint gives the class, the file and the line, and tells how to prevent the search. [#345](https://github.com/matchish/laravel-scout-elasticsearch/pull/345)
