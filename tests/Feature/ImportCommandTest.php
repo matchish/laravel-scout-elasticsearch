@@ -14,6 +14,8 @@ use Matchish\ScoutElasticSearch\Jobs\Import;
 use Matchish\ScoutElasticSearch\Jobs\QueueableJob;
 use stdClass;
 use Symfony\Component\Console\Output\BufferedOutput;
+use Tests\Fixtures\PostWithPublicImportQuery;
+use Tests\Fixtures\PostWithVoidImportQuery;
 use Tests\IntegrationTestCase;
 
 final class ImportCommandTest extends IntegrationTestCase
@@ -491,5 +493,48 @@ final class ImportCommandTest extends IntegrationTestCase
         // bacause in the Post model we have defined the makeAllSearchableUsing method
         // which returns only the published posts.
         $this->assertEquals(1, $response['hits']['total']['value']);
+    }
+
+    public function test_public_makeAllSearchableUsing_method_is_called(): void
+    {
+        $this->createDraftPostsAndOnePublishedPost();
+
+        Artisan::call('scout:import', ['searchable' => [PostWithPublicImportQuery::class]]);
+
+        $this->assertSame(1, $this->countDocuments((new PostWithPublicImportQuery())->searchableAs()));
+    }
+
+    public function test_makeAllSearchableUsing_method_that_returns_nothing_is_called(): void
+    {
+        $this->createDraftPostsAndOnePublishedPost();
+
+        Artisan::call('scout:import', ['searchable' => [PostWithVoidImportQuery::class]]);
+
+        $this->assertSame(1, $this->countDocuments((new PostWithVoidImportQuery())->searchableAs()));
+    }
+
+    private function createDraftPostsAndOnePublishedPost(): void
+    {
+        $dispatcher = Post::getEventDispatcher();
+        Post::unsetEventDispatcher();
+
+        factory(Post::class, 3)->states('draft')->create();
+        factory(Post::class)->states('published')->create();
+
+        Post::setEventDispatcher($dispatcher);
+    }
+
+    private function countDocuments(string $index): int
+    {
+        $response = $this->elasticsearch->search([
+            'index' => $index,
+            'body' => [
+                'query' => [
+                    'match_all' => new stdClass(),
+                ],
+            ],
+        ]);
+
+        return $response['hits']['total']['value'];
     }
 }

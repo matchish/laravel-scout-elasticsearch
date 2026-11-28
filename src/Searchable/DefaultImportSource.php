@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Scope;
 use Matchish\ScoutElasticSearch\Contracts\SearchableContract;
 use Matchish\ScoutElasticSearch\Database\Scopes\FromScope;
 use Matchish\ScoutElasticSearch\Database\Scopes\PageScope;
+use ReflectionMethod;
 
 /**
  * @phpstan-import-type SearchableModel from SearchableContract
@@ -157,7 +158,12 @@ final class DefaultImportSource implements ImportSource, Partitionable
      */
     private function newQuery(): Builder
     {
-        $query = $this->className::makeAllSearchableUsing($this->model()->newQuery());
+        $model = $this->model();
+        $query = $model->newQuery();
+        // Scout declares makeAllSearchableUsing() as protected, but a model may
+        // declare it public, so call it through reflection. A method that only
+        // changes the query may return nothing.
+        $query = (new ReflectionMethod($model, 'makeAllSearchableUsing'))->invoke($model, $query) ?? $query;
         $softDelete = $this->className::usesSoftDelete() && config('scout.soft_delete', false);
         $query
             ->when($softDelete, function ($query) {
