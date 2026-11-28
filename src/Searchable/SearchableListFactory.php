@@ -6,6 +6,7 @@ namespace Matchish\ScoutElasticSearch\Searchable;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
 use Laravel\Scout\Searchable;
 use Symfony\Component\Finder\Finder;
 use Symfony\Component\Finder\SplFileInfo;
@@ -13,9 +14,14 @@ use Symfony\Component\Finder\SplFileInfo;
 final class SearchableListFactory
 {
     /**
-     * @var array<string>|null
+     * Searchable classes found in a directory, by namespace and directory.
+     *
+     * The class names are built from the namespace and the file paths, so
+     * the same directory gives other class names for another namespace.
+     *
+     * @var array<string, array<string, array<string>>>
      */
-    private static ?array $searchableClasses = null;
+    private static array $searchableClasses = [];
     /**
      * @var string
      */
@@ -43,6 +49,63 @@ final class SearchableListFactory
     {
         $this->namespace = $namespace;
         $this->appPath = $appPath;
+    }
+
+    /**
+     * Get the searchable models of the namespaces and directories to search.
+     *
+     * The `elasticsearch.searchable_namespaces` config maps a namespace to the
+     * directory with its classes, as the psr-4 autoload section of
+     * composer.json does. Without it the application namespace and the
+     * application directory are searched.
+     *
+     * @return Collection<int, string>
+     *
+     * @throws InvalidArgumentException When the config does not map each namespace to a directory.
+     */
+    public static function fromConfig(): Collection
+    {
+        $namespaces = config('elasticsearch.searchable_namespaces') ?: [
+            app()->getNamespace() => app()->path(),
+        ];
+
+        if (! is_array($namespaces)) {
+            throw self::invalidConfig(get_debug_type($namespaces));
+        }
+
+        // Check every entry before the first directory is searched.
+        $factories = [];
+        foreach ($namespaces as $namespace => $path) {
+            // Class names never start with a backslash, so `\Domain\` is `Domain\`.
+            $prefix = is_string($namespace) ? trim($namespace, '\\') : '';
+
+            if ($prefix === '' || ! is_string($path) || $path === '') {
+                throw self::invalidConfig(sprintf(
+                    '%s => %s',
+                    var_export($namespace, true),
+                    is_string($path) ? var_export($path, true) : get_debug_type($path)
+                ));
+            }
+
+            $factories[] = new self($prefix.'\\', $path);
+        }
+
+        return Collection::make($factories)
+            ->flatMap(fn (self $factory) => $factory->make())
+            ->unique()
+            ->values();
+    }
+
+    /**
+     * @param  string  $found  The invalid config or config entry.
+     * @return InvalidArgumentException
+     */
+    private static function invalidConfig(string $found): InvalidArgumentException
+    {
+        return new InvalidArgumentException(sprintf(
+            "The elasticsearch.searchable_namespaces config must map each namespace to one directory, for example ['Domain\\\\' => base_path('src/Domain')]. Found: %s.",
+            $found
+        ));
     }
 
     /**
@@ -80,7 +143,7 @@ final class SearchableListFactory
      */
     private function getSearchableClasses(): array
     {
-        if (self::$searchableClasses === null) {
+        if (! isset(self::$searchableClasses[$this->namespace][$this->appPath])) {
             register_shutdown_function(function (): void {
                 $this->showFatalErrorHint();
             });
@@ -90,10 +153,10 @@ final class SearchableListFactory
                 /** @var class-string $class */
                 return $this->findSearchableTraitRecursively($class);
             })->toArray();
-            self::$searchableClasses = $classes;
+            self::$searchableClasses[$this->namespace][$this->appPath] = $classes;
         }
 
-        return self::$searchableClasses;
+        return self::$searchableClasses[$this->namespace][$this->appPath];
     }
 
     /**

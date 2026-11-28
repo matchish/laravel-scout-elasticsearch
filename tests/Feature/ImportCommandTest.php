@@ -235,6 +235,35 @@ final class ImportCommandTest extends IntegrationTestCase
         $this->assertEquals($booksAmount, $response['hits']['total']['value']);
     }
 
+    public function test_import_the_searchables_of_the_configured_namespaces(): void
+    {
+        $this->app['config']->set('elasticsearch.searchable_namespaces', [
+            'Tests\\Fixtures\\Domain\\' => dirname(__DIR__).'/Fixtures/Domain',
+        ]);
+
+        $dispatcher = Product::getEventDispatcher();
+        Product::unsetEventDispatcher();
+
+        $productsAmount = random_int(1, 5);
+
+        factory(Product::class, $productsAmount)->create();
+
+        Product::setEventDispatcher($dispatcher);
+
+        Artisan::call('scout:import');
+        $params = [
+            'index' => 'products',
+            'body' => [
+                'query' => [
+                    'match_all' => new stdClass(),
+                ],
+            ],
+        ];
+        $response = $this->elasticsearch->search($params);
+        $this->assertEquals($productsAmount, $response['hits']['total']['value']);
+        $this->assertFalse($this->elasticsearch->indices()->exists(['index' => 'books'])->asBool(), 'App\Book is outside the configured namespace');
+    }
+
     public function test_remove_old_index_after_switching_to_new(): void
     {
         $params = [
