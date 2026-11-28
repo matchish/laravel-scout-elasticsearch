@@ -60,10 +60,11 @@ final class SearchableListFactory
      * directory with its classes. Without it the application namespace and
      * the application directory are searched.
      *
-     * @return Collection
+     * @return Collection<int, string>
      */
     public static function fromConfig(): Collection
     {
+        /** @var array<string, string> $namespaces */
         $namespaces = config('elasticsearch.searchable_namespaces') ?: [
             app()->getNamespace() => app()->path(),
         ];
@@ -83,7 +84,7 @@ final class SearchableListFactory
     }
 
     /**
-     * @return Collection
+     * @return Collection<int, string>
      */
     public function make(): Collection
     {
@@ -116,18 +117,18 @@ final class SearchableListFactory
 
             self::$searchableClasses[$this->appPath] = $this->getProjectClasses()->filter(function ($class) {
                 return $this->findSearchableTraitRecursively($class);
-            })->toArray();
+            })->all();
         }
 
         return self::$searchableClasses[$this->appPath];
     }
 
     /**
-     * @return Collection
+     * @return Collection<int, non-empty-string>
      */
     private function getProjectClasses(): Collection
     {
-        /** @var Class_[] $nodes */
+        /** @var list<Class_> $nodes */
         $nodes = (new NodeFinder())->find($this->getStmts(), function (Node $node) {
             return $node instanceof Class_;
         });

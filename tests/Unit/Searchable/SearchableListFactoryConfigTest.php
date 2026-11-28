@@ -85,7 +85,7 @@ class SearchableListFactoryConfigTest extends TestCase
         $file = $this->domainPath.'/'.substr($class, strlen($prefix)).'.php';
 
         if (str_starts_with($class, $prefix) && is_file($file)) {
-            require $file;
+            require_once $file;
         }
     }
 }
