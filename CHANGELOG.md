@@ -4,9 +4,9 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/)
 
-## [Unreleased]
+## [7.15.1] - 2026-11-28
 ### Fixed
-- `scout:import` no longer stops with "Non-static method ... cannot be called statically" when a model declares Scout's `makeAllSearchableUsing` method as `public`. It also no longer stops with "Call to a member function when() on null" when the method changes the query and returns nothing. A `protected` method that returns the query works as before.
+- `scout:import` no longer stops with "Non-static method ... cannot be called statically" when a model declares Scout's `makeAllSearchableUsing` method as `public`. It also no longer stops with "Call to a member function when() on null" when the method changes the query and returns nothing. A `protected` method that returns the query works as before. [#366](https://github.com/matchish/laravel-scout-elasticsearch/pull/366)
 
 ## [7.15.0] - 2026-11-28
 ### Added
