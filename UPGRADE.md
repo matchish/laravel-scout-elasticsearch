@@ -36,7 +36,7 @@ Without this change PHP stops with a fatal error when the class is loaded. On PH
 
 ### 2. You wrote your own `ImportSource` class
 
-Only relevant if you have a class that implements `ImportSource` directly. If your `ImportSourceFactory` returns `new DefaultImportSource(...)` — the way the README describes eager loading — you do not need to change anything.
+Only relevant if you have a class that implements `ImportSource` directly. If your `ImportSourceFactory` returns `new DefaultImportSource(...)`, as in the README's [custom import source](README.md#custom-import-source) example, you do not need to change anything.
 
 The interface changed:
 

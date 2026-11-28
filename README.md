@@ -125,44 +125,34 @@ And for default settings
 `elasticsearch.indices.settings.default`
 
 ### Eager load
-To speed up import you can eager load relations on import using global scopes.
+To speed up import you can eager load relations on import. Add the [`makeAllSearchableUsing`](https://laravel.com/docs/scout#modifying-the-import-query) method of Laravel Scout to your model. `scout:import` uses this method for its import query.
 
-You should configure `ImportSourceFactory` in your service provider(`register` method)
 ```php
-use Matchish\ScoutElasticSearch\Searchable\ImportSourceFactory;
-...
-public function register(): void
-{
-$this->app->bind(ImportSourceFactory::class, MyImportSourceFactory::class);
-``` 
-Here is an example of `MyImportSourceFactory`
-```php
-namespace Matchish\ScoutElasticSearch\Searchable;
+// app/Models/Post.php
+namespace App\Models;
 
-final class MyImportSourceFactory implements ImportSourceFactory
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Laravel\Scout\Searchable;
+
+class Post extends Model
 {
-    public static function from(string $className): ImportSource
+    use Searchable;
+
+    public function comments(): HasMany
     {
-        //Add all required scopes
-        return new DefaultImportSource($className, [new WithCommentsScope()]);
+        return $this->hasMany(Comment::class);
     }
-}
 
-class WithCommentsScope implements Scope {
-
-    /**
-     * Apply the scope to a given Eloquent query builder.
-     *
-     * @param \Illuminate\Database\Eloquent\Builder $builder
-     * @param \Illuminate\Database\Eloquent\Model $model
-     * @return void
-     */
-    public function apply(Builder $builder, Model $model)
+    protected function makeAllSearchableUsing(Builder $query): Builder
     {
-        $builder->with('comments');
+        return $query->with('comments');
     }
 }
 ```
+
+Keep the method `protected`, as it is in the Scout `Searchable` trait. With a `public` method, the import stops with "Non-static method ... cannot be called statically".
 
 You can also customize your indexed data when you save models by leveraging the [`toSearchableArray`](https://laravel.com/docs/9.x/scout#configuring-searchable-data) method
 provided by Laravel Scout through the `Searchable` trait
@@ -193,6 +183,68 @@ class Product extends Model
 
 This example will make sure the categories relationship gets always loaded on the model when 
 saving it.
+
+#### Custom import source
+For more control over the import, bind your own `ImportSourceFactory` in a service provider. The factory gets the class name of each searchable model and returns its import source.
+
+```php
+// app/Providers/AppServiceProvider.php
+namespace App\Providers;
+
+use App\Search\MyImportSourceFactory;
+use Illuminate\Support\ServiceProvider;
+use Matchish\ScoutElasticSearch\Searchable\ImportSourceFactory;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(ImportSourceFactory::class, MyImportSourceFactory::class);
+    }
+}
+```
+
+This factory adds a scope to the import of `Post` only, because other models may not have a `comments` relation:
+
+```php
+// app/Search/MyImportSourceFactory.php
+namespace App\Search;
+
+use App\Models\Post;
+use Matchish\ScoutElasticSearch\Searchable\DefaultImportSource;
+use Matchish\ScoutElasticSearch\Searchable\ImportSource;
+use Matchish\ScoutElasticSearch\Searchable\ImportSourceFactory;
+
+final class MyImportSourceFactory implements ImportSourceFactory
+{
+    public static function from(string $className): ImportSource
+    {
+        $scopes = $className === Post::class ? [new WithCommentsScope()] : [];
+
+        return new DefaultImportSource($className, $scopes);
+    }
+}
+```
+
+```php
+// app/Search/WithCommentsScope.php
+namespace App\Search;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Scope;
+
+class WithCommentsScope implements Scope
+{
+    public function apply(Builder $builder, Model $model): void
+    {
+        $builder->with('comments');
+    }
+}
+```
+
+Put each class in its own file. The scopes that you give to `DefaultImportSource` are stored in the queued jobs of the import. This happens when `scout.queue` is on, and always with `--parallel`, because the parallel import runs on queue workers. The queue worker loads their classes with Composer, which finds a class by its file name. If a scope class shares a file with another class, or a worker runs an older release without it, the import fails with "The script tried to call a method on an incomplete object".
+
 ### Zero downtime reimport
 While working in production, to keep your existing search experience available while reimporting your data, you also can use `scout:import` Artisan command:  
 
