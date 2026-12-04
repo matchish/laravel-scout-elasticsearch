@@ -73,7 +73,7 @@ final class PullFromSource implements StageInterface
      */
     private function flush(Client $elasticsearch, EloquentCollection $models): void
     {
-        $params = new Bulk(null, false, Bulk::WRITER_SNAPSHOT);
+        $params = new Bulk(null, true, Bulk::WRITER_SNAPSHOT);
         $params->index($models->all());
         /** @var Elasticsearch $elasticResponse */
         $elasticResponse = $elasticsearch->bulk($params->toArray());
