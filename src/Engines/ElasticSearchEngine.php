@@ -3,6 +3,7 @@
 namespace Matchish\ScoutElasticSearch\Engines;
 
 use Elastic\Elasticsearch\Client;
+use Elastic\Elasticsearch\Exception\ClientResponseException;
 use Elastic\Elasticsearch\Exception\ServerResponseException;
 use Elastic\Elasticsearch\Response\Elasticsearch;
 use Illuminate\Database\Eloquent\Collection;
@@ -51,11 +52,19 @@ final class ElasticSearchEngine extends Engine
      */
     public function update($models)
     {
-        $params = new Bulk(null, false, Bulk::WRITER_LIVE);
+        // Without require_alias, Elasticsearch creates a missing index by
+        // itself: without the config, and with the name of the alias.
+        $params = new Bulk(null, true, Bulk::WRITER_LIVE);
         $params->index($models);
-        /** @var Elasticsearch $elasticResponse */
-        $elasticResponse = $this->elasticsearch->bulk($params->toArray());
-        $result = new BulkResult($elasticResponse->asArray());
+        $payload = $params->toArray();
+        $result = $this->bulk($payload);
+        if ($result->allTargetsMissing()) {
+            foreach ($models->unique(fn ($model) => $model->searchableAs()) as $model) {
+                /** @var SearchableModel $model */
+                $this->createMissingIndex($model->searchableAs());
+            }
+            $result = $this->bulk($payload);
+        }
         // A version conflict here means a newer change already reached
         // the document, so dropping this write is the correct outcome.
         if ($result->hasFatalErrors()) {
@@ -209,18 +218,8 @@ final class ElasticSearchEngine extends Engine
         if ($exists->asBool()) {
             throw new \Exception("Index [{$name}] already exists.");
         }
-        // A fixed suffix makes a second creator fail. With a time in the
-        // name, two creators could put two indices under one alias, and
-        // Elasticsearch would then reject every write to it.
-        $index = Index::fromName($name, 0);
-        $index->addAlias(new DefaultAlias($name));
-        /** @var Elasticsearch $response */
-        $response = $this->elasticsearch->indices()->create([
-            'index' => $index->name(),
-            'body' => $index->config(),
-        ]);
 
-        return $response->asArray();
+        return $this->createFirstIndex($name);
     }
 
     /**
@@ -264,6 +263,57 @@ final class ElasticSearchEngine extends Engine
         }
 
         return 0;
+    }
+
+    /**
+     * @param  array<mixed>  $payload
+     */
+    private function bulk(array $payload): BulkResult
+    {
+        /** @var Elasticsearch $response */
+        $response = $this->elasticsearch->bulk($payload);
+
+        return new BulkResult($response->asArray());
+    }
+
+    /**
+     * Create the index that a save did not find.
+     */
+    private function createMissingIndex(string $name): void
+    {
+        try {
+            $this->createFirstIndex($name);
+        } catch (ClientResponseException $e) {
+            // Another process was faster, and its index is the same.
+            if (str_contains($e->getMessage(), 'resource_already_exists_exception')) {
+                return;
+            }
+            if (str_contains($e->getMessage(), 'invalid_alias_name_exception')) {
+                throw new \Exception("Index [{$name}] has the name that this package needs for an alias. Run \"php artisan scout:delete-index {$name}\" and then \"php artisan scout:import\". Searches fail or find nothing until the import ends.", 0, $e);
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Create an index with the config and the alias of $name. The suffix is
+     * fixed, so a second creator fails. With a time in the name, two creators
+     * could put two indices under one alias, and Elasticsearch would then
+     * reject every write to it.
+     *
+     * @return array<mixed>
+     */
+    private function createFirstIndex(string $name): array
+    {
+        $index = Index::fromName($name, 0);
+        $index->addAlias(new DefaultAlias($name));
+        /** @var Elasticsearch $response */
+        $response = $this->elasticsearch->indices()->create([
+            'index' => $index->name(),
+            'body' => $index->config(),
+        ]);
+
+        return $response->asArray();
     }
 
     /**

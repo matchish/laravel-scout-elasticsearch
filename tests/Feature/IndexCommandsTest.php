@@ -62,9 +62,7 @@ final class IndexCommandsTest extends IntegrationTestCase
 
     public function test_delete_index_command_deletes_a_plain_index_that_blocks_the_import(): void
     {
-        // Without an index, Elasticsearch creates a plain one on the first save.
-        factory(Product::class)->create();
-        $this->assertSame(['products'], $this->indices());
+        $this->elasticsearch->indices()->create(['index' => 'products']);
 
         Artisan::call('scout:delete-index', ['name' => 'products']);
 
