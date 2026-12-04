@@ -262,6 +262,23 @@ class WithCommentsScope implements Scope
 
 Put each class in its own file. The scopes that you give to `DefaultImportSource` are stored in the queued jobs of the import. This happens when `scout.queue` is on, and always with `--parallel`, because the parallel import runs on queue workers. The queue worker loads their classes with Composer, which finds a class by its file name. If a scope class shares a file with another class, or a worker runs an older release without it, the import fails with "The script tried to call a method on an incomplete object".
 
+### Create the index before the first save
+When you save a model and its index does not exist, Elasticsearch creates the index by itself. This index does not use your settings and mappings, and then every `scout:import` fails with `invalid_alias_name_exception`. To prevent this, create the index before the first save:
+
+`php artisan scout:index "App\Models\Product"`
+
+The command uses the settings and the mappings from your config. It fails if the index already exists. The next `scout:import` replaces the index as usual.
+
+If the import already fails, delete the index, create it again and import the models:
+
+```
+php artisan scout:delete-index "App\Models\Product"
+php artisan scout:index "App\Models\Product"
+php artisan scout:import "App\Models\Product"
+```
+
+Searches find nothing until the import ends. Run `scout:index` right after `scout:delete-index`, because a save between the two commands creates the wrong index again. `scout:delete-index` deletes only an exact match: the index with this name, or all indices behind the alias with this name.
+
 ### Zero downtime reimport
 While working in production, to keep your existing search experience available while reimporting your data, you also can use `scout:import` Artisan command:  
 
