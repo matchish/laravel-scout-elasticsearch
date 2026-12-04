@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/)
 
 ## [Unreleased]
+### Added
+- `scout:index` creates an index with the settings and the mappings from your config, and `scout:delete-index` deletes an index. Before, both commands stopped with "Not implemented". Run `scout:index` before the first save of a model: when a model is saved and its index does not exist, Elasticsearch creates an index without your config, and `scout:import` then fails with `invalid_alias_name_exception`. `scout:delete-index` deletes only an exact match: the index with this name, or all indices behind the alias with this name. [#223](https://github.com/matchish/laravel-scout-elasticsearch/issues/223)
+
 ### Changed
 - README says to keep `__class_name` in the list of the `source` option when you use `get()`, `paginate()` or `MixedSearch`. Without it, these methods fail with `Class "" not found`. The README no longer says that `source` keeps fields out of the returned models: `get()` loads the models from the database.
 

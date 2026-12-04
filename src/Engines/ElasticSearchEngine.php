@@ -4,12 +4,15 @@ namespace Matchish\ScoutElasticSearch\Engines;
 
 use Elastic\Elasticsearch\Client;
 use Elastic\Elasticsearch\Exception\ServerResponseException;
+use Elastic\Elasticsearch\Response\Elasticsearch;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\LazyCollection;
 use Laravel\Scout\Builder;
 use Laravel\Scout\Builder as BaseBuilder;
 use Laravel\Scout\Engines\Engine;
+use Matchish\ScoutElasticSearch\ElasticSearch\DefaultAlias;
 use Matchish\ScoutElasticSearch\ElasticSearch\HitsIteratorAggregate;
+use Matchish\ScoutElasticSearch\ElasticSearch\Index;
 use Matchish\ScoutElasticSearch\ElasticSearch\Params\Bulk;
 use Matchish\ScoutElasticSearch\ElasticSearch\Params\Indices\Refresh;
 use Matchish\ScoutElasticSearch\ElasticSearch\Params\Search as SearchParams;
@@ -159,7 +162,23 @@ final class ElasticSearchEngine extends Engine
      */
     public function createIndex($name, array $options = [])
     {
-        throw new \Error('Not implemented');
+        /** @var Elasticsearch $exists */
+        $exists = $this->elasticsearch->indices()->exists(['index' => $name]);
+        if ($exists->asBool()) {
+            throw new \Exception("Index [{$name}] already exists.");
+        }
+        // A fixed suffix makes a second creator fail. With a time in the
+        // name, two creators could put two indices under one alias, and
+        // Elasticsearch would then reject every write to it.
+        $index = Index::fromName($name, 0);
+        $index->addAlias(new DefaultAlias($name));
+        /** @var Elasticsearch $response */
+        $response = $this->elasticsearch->indices()->create([
+            'index' => $index->name(),
+            'body' => $index->config(),
+        ]);
+
+        return $response->asArray();
     }
 
     /**
@@ -170,7 +189,25 @@ final class ElasticSearchEngine extends Engine
      */
     public function deleteIndex($name)
     {
-        throw new \Error('Not implemented');
+        /** @var Elasticsearch $response */
+        $response = $this->elasticsearch->indices()->get(['index' => $name, 'ignore_unavailable' => true]);
+        /** @var array<string, array{aliases: array<string, mixed>}> $found */
+        $found = $response->asArray();
+        $indices = [];
+        foreach ($found as $index => $info) {
+            // The name can hold a wildcard or a list, so take only an exact
+            // match: the index itself, or every index behind its alias.
+            if ((string) $index === $name || isset($info['aliases'][$name])) {
+                $indices[] = (string) $index;
+            }
+        }
+        if ($indices === []) {
+            throw new \Exception("Index [{$name}] not found.");
+        }
+        /** @var Elasticsearch $response */
+        $response = $this->elasticsearch->indices()->delete(['index' => $indices]);
+
+        return $response->asArray();
     }
 
     /**

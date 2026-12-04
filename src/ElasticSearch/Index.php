@@ -86,9 +86,18 @@ final class Index
 
     public static function fromSource(ImportSource $source): Index
     {
-        $name = $source->searchableAs().'_'.time();
-        $settingsConfigKey = "elasticsearch.indices.settings.{$source->searchableAs()}";
-        $mappingsConfigKey = "elasticsearch.indices.mappings.{$source->searchableAs()}";
+        return self::fromName($source->searchableAs(), time());
+    }
+
+    /**
+     * The index {searchableAs}_{suffix} with the settings and the mappings
+     * that the config has for searchableAs.
+     */
+    public static function fromName(string $searchableAs, int $suffix): Index
+    {
+        $name = $searchableAs.'_'.$suffix;
+        $settingsConfigKey = "elasticsearch.indices.settings.{$searchableAs}";
+        $mappingsConfigKey = "elasticsearch.indices.mappings.{$searchableAs}";
         $defaultSettings = [
             'number_of_shards' => 1,
             'number_of_replicas' => 0,
