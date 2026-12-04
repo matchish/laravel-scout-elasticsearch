@@ -557,10 +557,60 @@ foreach ($products as $product) {
 
 #### Good to know
 
-- The engine creates your class with `makeWith(['results' => ..., 'callback' => ...])`. Do not change the constructor signature.
+- The engine creates your class with `makeWith(['results' => ..., 'callback' => ..., 'builder' => ...])`. Keep `$results` and `$callback` as the first two parameters of the constructor. `$builder` is optional, see [Use the search builder](#use-the-search-builder).
 - `$callback` is the callback from the Scout `->query()` method. Give it to the `Builder`. If you skip this, eager loading with `->query()` no longer works.
 - `$model->highlight = ...` creates a normal model attribute. It appears in `toArray()`, and `save()` tries to write a `highlight` column. To avoid this, declare `public array $highlight = [];` in your model. Then PHP sets a real property, and Eloquent does not see an attribute.
 - Aggregations are in `$this->results['aggregations']`. You can read them in the same class. If you need only the raw response, call `->raw()` instead.
+
+#### Use the search builder
+
+The engine also gives your class the Scout builder of the search. To get it, add `?Builder $builder = null` as the third parameter of the constructor. `$builder->model` is the model that you search. The builder also has the `->query()` callback, the `where()` conditions and the other settings of the search.
+
+By default, the class of each model comes from the `__class_name` field of its hit. The class below loads the model that you search instead. Use it when the documents have no `__class_name`, for example because another service writes them, or when you search with a subclass of the imported model and want instances of the subclass.
+
+```php
+namespace App\Search;
+
+use ArrayIterator;
+use Laravel\Scout\Builder;
+use Matchish\ScoutElasticSearch\ElasticSearch\HitsIteratorAggregate;
+
+final class SearchedModelHitsIteratorAggregate implements HitsIteratorAggregate
+{
+    private array $results;
+
+    private ?Builder $builder;
+
+    public function __construct(array $results, ?callable $callback = null, ?Builder $builder = null)
+    {
+        $this->results = $results;
+        $this->builder = $builder;
+    }
+
+    public function getIterator(): ArrayIterator
+    {
+        $ids = array_column($this->results['hits']['hits'] ?? [], '_id');
+
+        // The builder has the ->query() callback, so eager loading still works.
+        $models = $this->builder->model->getScoutModelsByIds($this->builder, $ids)
+            ->keyBy(function ($model) {
+                return $model->getScoutKey();
+            });
+
+        // Sort the models in the same order as the hits.
+        // Skip the hits whose model is not in the database.
+        $result = collect($ids)
+            ->map(function ($id) use ($models) {
+                return $models->get($id);
+            })
+            ->filter()->values()->all();
+
+        return new ArrayIterator($result);
+    }
+}
+```
+
+Bind it in a service provider, as in step 3. This class works with `Model::search()`. With `MixedSearch`, `$builder->model` is not one of your models, so group the hits by `__class_name` as in step 2.
 
 ## :free: License
 Scout ElasticSearch is an open-sourced software licensed under the [MIT license](LICENSE.md).

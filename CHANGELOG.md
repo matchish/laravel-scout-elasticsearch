@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/)
 
 ## [Unreleased]
+### Added
+- A custom `HitsIteratorAggregate` can get the Scout builder of the search: add `?\Laravel\Scout\Builder $builder = null` as the third parameter of its constructor. With `$builder->model`, it can load the model that you search when the documents have no `__class_name`, or when you search with a subclass of the imported model. Custom classes without this parameter work as before. The README has an example. [#234](https://github.com/matchish/laravel-scout-elasticsearch/issues/234)
+
 ### Changed
 - README says to keep `__class_name` in the list of the `source` option when you use `get()`, `paginate()` or `MixedSearch`. Without it, these methods fail with `Class "" not found`. The README no longer says that `source` keeps fields out of the returned models: `get()` loads the models from the database.
 

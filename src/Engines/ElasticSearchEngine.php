@@ -114,6 +114,7 @@ final class ElasticSearchEngine extends Engine
             [
                 'results' => $results,
                 'callback' => $builder->queryCallback,
+                'builder' => $builder,
             ]
         );
 
