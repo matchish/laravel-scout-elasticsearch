@@ -78,9 +78,23 @@ final class ElasticSearchEngine extends Engine
      */
     public function delete($models)
     {
-        $params = new Bulk(null, false, Bulk::WRITER_LIVE);
-        $params->delete($models);
-        $this->elasticsearch->bulk($params->toArray());
+        $groups = $models->groupBy(function ($model) {
+            /** @var SearchableModel $model */
+            return $model->searchableAs();
+        });
+        foreach ($groups as $name => $group) {
+            // Elasticsearch creates a missing index for a delete that carries
+            // a version, even with require_alias, and that index would block
+            // the alias. Only an index deleted right after this check can
+            // still come back.
+            /** @var Elasticsearch $exists */
+            $exists = $this->elasticsearch->indices()->exists(['index' => (string) $name]);
+            if ($exists->asBool()) {
+                $params = new Bulk(null, false, Bulk::WRITER_LIVE);
+                $params->delete($group);
+                $this->elasticsearch->bulk($params->toArray());
+            }
+        }
     }
 
     /**

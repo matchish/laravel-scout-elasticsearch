@@ -76,4 +76,13 @@ final class MissingIndexTest extends IntegrationTestCase
 
         factory(Product::class)->create();
     }
+
+    public function test_delete_before_the_first_save_creates_no_index(): void
+    {
+        $product = Product::withoutSyncingToSearch(fn () => factory(Product::class)->create());
+
+        $product->delete();
+
+        $this->assertFalse($this->elasticsearch->indices()->exists(['index' => 'products'])->asBool());
+    }
 }
