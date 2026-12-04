@@ -4,6 +4,7 @@ namespace Matchish\ScoutElasticSearch\Engines;
 
 use Elastic\Elasticsearch\Client;
 use Elastic\Elasticsearch\Exception\ServerResponseException;
+use Elastic\Elasticsearch\Response\Elasticsearch;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\LazyCollection;
 use Laravel\Scout\Builder;
@@ -109,6 +110,12 @@ final class ElasticSearchEngine extends Engine
      */
     public function map(BaseBuilder $builder, $results, $model)
     {
+        if ($results instanceof Elasticsearch) {
+            // A search callback can return the response of $client->search() without asArray().
+            // raw() still returns it as it is, but HitsIteratorAggregate takes an array.
+            $results = $results->asArray();
+        }
+
         $hits = app()->makeWith(
             HitsIteratorAggregate::class,
             [

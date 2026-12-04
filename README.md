@@ -298,11 +298,11 @@ $results = Product::search('zonga', function(\Elastic\Elasticsearch\Client $clie
 > Note : The callback function will get 2 parameters. First one is `$client` and it is an object of `\Elastic\Elasticsearch\Client` 
 > class from [elasticsearch/elasticsearch](https://packagist.org/packages/elasticsearch/elasticsearch) package. 
 > And the second one is `$body` which is an object of `\ONGR\ElasticsearchDSL\Search` from 
-> [ongr/elasticsearch-dsl](https://packagist.org/packages/handcraftedinthealps/elasticsearch-dsl) package. So, while
-> as you can see the example above, `$client->search(....)` method will return an 
-> `\Elastic\Elasticsearch\Response\Elasticsearch` object. And you need to use `asArray()` method to get array result. 
-> Otherwise, the `HitsIteratorAggregate` class will throw an error. You can check the issue 
-> [here](https://github.com/matchish/laravel-scout-elasticsearch/issues/215).
+> [ongr/elasticsearch-dsl](https://packagist.org/packages/handcraftedinthealps/elasticsearch-dsl) package.
+> The callback can return the `\Elastic\Elasticsearch\Response\Elasticsearch` object from `$client->search(....)`,
+> or the array from its `asArray()` method. `get()`, `cursor()`, `paginate()` and `simplePaginate()` work with both.
+> `raw()` returns what the callback returns, so call `asArray()` in the callback if you need an array from `raw()`,
+> as in the example above.
 
 ### Conditions ###
 
