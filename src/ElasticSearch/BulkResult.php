@@ -49,7 +49,8 @@ final class BulkResult
 
     /**
      * Every action failed because its target does not exist: the
-     * import was revoked and its index deleted.
+     * import was revoked and its index deleted, or a model was saved
+     * before its index was created.
      */
     public function allTargetsMissing(): bool
     {

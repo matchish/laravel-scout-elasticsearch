@@ -10,7 +10,7 @@ composer require matchish/laravel-scout-elasticsearch:^8.0
 
 Nothing was dropped from the requirements. Version 8.0 *adds* support for PHP 8.2 and Laravel Scout 11, so every project that runs 7.x can run 8.0.
 
-You only need to change code in the three cases below. All three are advanced features, and each fix is one line.
+You only need to act in the four cases below. The first three are advanced features, and each fix is one line of code. The fourth is an index that you replace with two commands.
 
 ### 1. You wrote your own `HitsIteratorAggregate`
 
@@ -61,6 +61,19 @@ In 8.0 each key must be the namespace of its directory, the same pair as in the 
 // After: works in both versions
 'searchable_namespaces' => ['App\\Models\\' => app_path('Models')],
 ```
+
+### 4. You never ran `scout:import`
+
+Only relevant if you save models but never ran `scout:import` for them, or if `scout:import` fails with `invalid_alias_name_exception`.
+
+In 7.x, Elasticsearch creates an index by itself when a model is saved before the first import. This index has the name that the package needs for its alias. In 8.0 the first save creates the right index, but it does not replace an index that you already have. So every save of the model fails, with an error that names the index, until you replace it:
+
+```bash
+php artisan scout:delete-index "App\Models\Product"
+php artisan scout:import "App\Models\Product"
+```
+
+Searches fail or find nothing until the import ends.
 
 ### If you tested the 8.0 alpha releases
 

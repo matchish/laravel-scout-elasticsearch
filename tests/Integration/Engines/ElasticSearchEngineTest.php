@@ -6,10 +6,7 @@ use App\Product;
 use Illuminate\Database\Eloquent\Model;
 use Laravel\Scout\Builder;
 use Laravel\Scout\Searchable;
-use Matchish\ScoutElasticSearch\ElasticSearch\Index;
-use Matchish\ScoutElasticSearch\ElasticSearch\Params\Indices\Create;
 use Matchish\ScoutElasticSearch\Engines\ElasticSearchEngine;
-use Matchish\ScoutElasticSearch\Searchable\DefaultImportSourceFactory;
 use stdClass;
 use Tests\IntegrationTestCase;
 
@@ -62,19 +59,13 @@ final class ElasticSearchEngineTest extends IntegrationTestCase
 
     public function test_update_throw_exception_on_elasticsearch_error()
     {
-        $this->expectException(\Exception::class);
+        $this->expectExceptionMessage('Bulk update error');
         $models = Product::all();
         $models->map(function ($model) {
             $model->price = 'bad format';
 
             return $model;
         });
-        $index = Index::fromSource(DefaultImportSourceFactory::from(Product::class));
-        $params = new Create(
-            'products',
-            $index->config()
-        );
-        $this->elasticsearch->indices()->create($params->toArray());
         $this->engine->update($models);
     }
 
@@ -168,20 +159,6 @@ final class ElasticSearchEngineTest extends IntegrationTestCase
         {
             use Searchable;
         });
-    }
-
-    public function test_create_index(): void
-    {
-        $this->expectException(\Error::class);
-        $this->expectExceptionMessage('Not implemented');
-        $this->engine->createIndex('products');
-    }
-
-    public function test_delete_index(): void
-    {
-        $this->expectException(\Error::class);
-        $this->expectExceptionMessage('Not implemented');
-        $this->engine->deleteIndex('products');
     }
 
     private function refreshIndex(string $index): void

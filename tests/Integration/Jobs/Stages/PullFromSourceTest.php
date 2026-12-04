@@ -91,6 +91,19 @@ final class PullFromSourceTest extends IntegrationTestCase
         $this->assertSame(7, $count['count']);
     }
 
+    public function test_creates_no_index_when_its_own_index_is_gone(): void
+    {
+        Product::withoutSyncingToSearch(fn () => factory(Product::class)->create());
+        $stage = PullFromSource::chunked(DefaultImportSourceFactory::from(Product::class));
+        $this->expectExceptionMessage('Bulk import error');
+
+        try {
+            $stage->handle();
+        } finally {
+            $this->assertFalse($this->elasticsearch->indices()->exists(['index' => 'products'])->asBool());
+        }
+    }
+
     private function productInLiveIndex(): Product
     {
         // Boot the model while the dispatcher is in place, so Scout
@@ -280,6 +293,10 @@ final class PullFromSourceTest extends IntegrationTestCase
 
         Product::setEventDispatcher($dispatcher);
 
+        $this->elasticsearch->indices()->create([
+            'index' => 'products_index',
+            'body' => ['aliases' => ['products' => new stdClass()]],
+        ]);
         $chunks = PullFromSource::chunked(DefaultImportSourceFactory::from(Product::class));
         $chunks->handle();
         $this->elasticsearch->indices()->refresh([

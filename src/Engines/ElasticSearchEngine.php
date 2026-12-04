@@ -3,6 +3,7 @@
 namespace Matchish\ScoutElasticSearch\Engines;
 
 use Elastic\Elasticsearch\Client;
+use Elastic\Elasticsearch\Exception\ClientResponseException;
 use Elastic\Elasticsearch\Exception\ServerResponseException;
 use Elastic\Elasticsearch\Response\Elasticsearch;
 use Illuminate\Database\Eloquent\Collection;
@@ -12,7 +13,9 @@ use Laravel\Scout\Builder;
 use Laravel\Scout\Engines\Engine;
 use Matchish\ScoutElasticSearch\Contracts\SearchableContract;
 use Matchish\ScoutElasticSearch\ElasticSearch\BulkResult;
+use Matchish\ScoutElasticSearch\ElasticSearch\DefaultAlias;
 use Matchish\ScoutElasticSearch\ElasticSearch\HitsIteratorAggregate;
+use Matchish\ScoutElasticSearch\ElasticSearch\Index;
 use Matchish\ScoutElasticSearch\ElasticSearch\Params\Bulk;
 use Matchish\ScoutElasticSearch\ElasticSearch\Params\Indices\Refresh;
 use Matchish\ScoutElasticSearch\ElasticSearch\Params\Search as SearchParams;
@@ -49,11 +52,19 @@ final class ElasticSearchEngine extends Engine
      */
     public function update($models)
     {
-        $params = new Bulk(null, false, Bulk::WRITER_LIVE);
+        // Without require_alias, Elasticsearch creates a missing index by
+        // itself: without the config, and with the name of the alias.
+        $params = new Bulk(null, true, Bulk::WRITER_LIVE);
         $params->index($models);
-        /** @var Elasticsearch $elasticResponse */
-        $elasticResponse = $this->elasticsearch->bulk($params->toArray());
-        $result = new BulkResult($elasticResponse->asArray());
+        $payload = $params->toArray();
+        $result = $this->bulk($payload);
+        if ($result->allTargetsMissing()) {
+            foreach ($models->unique(fn ($model) => $model->searchableAs()) as $model) {
+                /** @var SearchableModel $model */
+                $this->createMissingIndex($model->searchableAs());
+            }
+            $result = $this->bulk($payload);
+        }
         // A version conflict here means a newer change already reached
         // the document, so dropping this write is the correct outcome.
         if ($result->hasFatalErrors()) {
@@ -67,9 +78,23 @@ final class ElasticSearchEngine extends Engine
      */
     public function delete($models)
     {
-        $params = new Bulk(null, false, Bulk::WRITER_LIVE);
-        $params->delete($models);
-        $this->elasticsearch->bulk($params->toArray());
+        $groups = $models->groupBy(function ($model) {
+            /** @var SearchableModel $model */
+            return $model->searchableAs();
+        });
+        foreach ($groups as $name => $group) {
+            // Elasticsearch creates a missing index for a delete that carries
+            // a version, even with require_alias, and that index would block
+            // the alias. Only an index deleted right after this check can
+            // still come back.
+            /** @var Elasticsearch $exists */
+            $exists = $this->elasticsearch->indices()->exists(['index' => (string) $name]);
+            if ($exists->asBool()) {
+                $params = new Bulk(null, false, Bulk::WRITER_LIVE);
+                $params->delete($group);
+                $this->elasticsearch->bulk($params->toArray());
+            }
+        }
     }
 
     /**
@@ -202,7 +227,13 @@ final class ElasticSearchEngine extends Engine
      */
     public function createIndex($name, array $options = [])
     {
-        throw new \Error('Not implemented');
+        /** @var Elasticsearch $exists */
+        $exists = $this->elasticsearch->indices()->exists(['index' => $name]);
+        if ($exists->asBool()) {
+            throw new \Exception("Index [{$name}] already exists.");
+        }
+
+        return $this->createFirstIndex($name);
     }
 
     /**
@@ -213,7 +244,25 @@ final class ElasticSearchEngine extends Engine
      */
     public function deleteIndex($name)
     {
-        throw new \Error('Not implemented');
+        /** @var Elasticsearch $response */
+        $response = $this->elasticsearch->indices()->get(['index' => $name, 'ignore_unavailable' => true]);
+        /** @var array<string, array{aliases: array<string, mixed>}> $found */
+        $found = $response->asArray();
+        $indices = [];
+        foreach ($found as $index => $info) {
+            // The name can hold a wildcard or a list, so take only an exact
+            // match: the index itself, or every index behind its alias.
+            if ((string) $index === $name || isset($info['aliases'][$name])) {
+                $indices[] = (string) $index;
+            }
+        }
+        if ($indices === []) {
+            throw new \Exception("Index [{$name}] not found.");
+        }
+        /** @var Elasticsearch $response */
+        $response = $this->elasticsearch->indices()->delete(['index' => $indices]);
+
+        return $response->asArray();
     }
 
     /**
@@ -228,6 +277,57 @@ final class ElasticSearchEngine extends Engine
         }
 
         return 0;
+    }
+
+    /**
+     * @param  array<mixed>  $payload
+     */
+    private function bulk(array $payload): BulkResult
+    {
+        /** @var Elasticsearch $response */
+        $response = $this->elasticsearch->bulk($payload);
+
+        return new BulkResult($response->asArray());
+    }
+
+    /**
+     * Create the index that a save did not find.
+     */
+    private function createMissingIndex(string $name): void
+    {
+        try {
+            $this->createFirstIndex($name);
+        } catch (ClientResponseException $e) {
+            // Another process was faster, and its index is the same.
+            if (str_contains($e->getMessage(), 'resource_already_exists_exception')) {
+                return;
+            }
+            if (str_contains($e->getMessage(), 'invalid_alias_name_exception')) {
+                throw new \Exception("Index [{$name}] has the name that this package needs for an alias. Run \"php artisan scout:delete-index {$name}\" and then \"php artisan scout:import\". Searches fail or find nothing until the import ends.", 0, $e);
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Create an index with the config and the alias of $name. The suffix is
+     * fixed, so a second creator fails. With a time in the name, two creators
+     * could put two indices under one alias, and Elasticsearch would then
+     * reject every write to it.
+     *
+     * @return array<mixed>
+     */
+    private function createFirstIndex(string $name): array
+    {
+        $index = Index::fromName($name, 0);
+        $index->addAlias(new DefaultAlias($name));
+        /** @var Elasticsearch $response */
+        $response = $this->elasticsearch->indices()->create([
+            'index' => $index->name(),
+            'body' => $index->config(),
+        ]);
+
+        return $response->asArray();
     }
 
     /**

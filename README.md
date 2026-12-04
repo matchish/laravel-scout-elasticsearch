@@ -262,6 +262,22 @@ class WithCommentsScope implements Scope
 
 Put each class in its own file. The scopes that you give to `DefaultImportSource` are stored in the queued jobs of the import. This happens when `scout.queue` is on, and always with `--parallel`, because the parallel import runs on queue workers. The queue worker loads their classes with Composer, which finds a class by its file name. If a scope class shares a file with another class, or a worker runs an older release without it, the import fails with "The script tried to call a method on an incomplete object".
 
+### Create and delete an index
+The first save of a model creates its index, with the settings and the mappings from your config. To create the index earlier, for example when you deploy, run:
+
+`php artisan scout:index "App\Models\Product"`
+
+The command fails if the index already exists. The next `scout:import` replaces the index as usual.
+
+If `scout:import` fails with `invalid_alias_name_exception`, an index has the name that the package needs for its alias. Older versions left such an index when a model was saved before the first import. Saves fail too, until you delete the index and import the models again:
+
+```
+php artisan scout:delete-index "App\Models\Product"
+php artisan scout:import "App\Models\Product"
+```
+
+Searches fail or find nothing until the import ends. `scout:delete-index` deletes only an exact match: the index with this name, or all indices behind the alias with this name.
+
 ### Zero downtime reimport
 While working in production, to keep your existing search experience available while reimporting your data, you also can use `scout:import` Artisan command:  
 
