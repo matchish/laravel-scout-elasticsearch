@@ -5,6 +5,9 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/)
 
 ## [Unreleased]
+### Fixed
+- `get()`, `paginate()` and `simplePaginate()` no longer fail with "Argument #1 ($results) must be of type array, Elastic\Elasticsearch\Response\Elasticsearch given" when the search callback returns the response of `$client->search()` without `asArray()`. `raw()` still returns what the callback returns. The README no longer says that the callback must call `asArray()`. [#250](https://github.com/matchish/laravel-scout-elasticsearch/issues/250)
+
 ### Changed
 - README says to keep `__class_name` in the list of the `source` option when you use `get()`, `paginate()` or `MixedSearch`. Without it, these methods fail with `Class "" not found`. The README no longer says that `source` keeps fields out of the returned models: `get()` loads the models from the database.
 
